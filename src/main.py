@@ -7,7 +7,7 @@ from src.config import get_settings
 from src.database.connection import init_database, close_database
 from src.api.middleware.rate_limiting import RateLimitMiddleware, GeminiRateLimitMiddleware
 from src.api.middleware.security import SecurityHeadersMiddleware, PublusCompatibilityMiddleware, ErrorHandlingMiddleware
-from src.api.endpoints import content, bookmarks, markers, cfi, search, social
+from src.api.endpoints import content, bookmarks, markers, cfi, search, social, ai_features
 
 # Configure structured logging
 structlog.configure(
@@ -106,6 +106,7 @@ def create_app() -> FastAPI:
     app.include_router(cfi.router)
     app.include_router(search.router)
     app.include_router(social.router)
+    app.include_router(ai_features.router)
     
     # Root endpoint
     @app.get("/", tags=["Root"])
@@ -131,7 +132,10 @@ def create_app() -> FastAPI:
                 "ai_search": "/search/ai",
                 "twitter_message": "/tm",
                 "facebook_message": "/fm",
-                "end_page_info": "/lpi"
+                "end_page_info": "/lpi",
+                "ai_recommendations": "/ai/recommendations",
+                "ai_reading_analysis": "/ai/analyze/reading-patterns",
+                "ai_marker_enhancement": "/ai/enhance/markers"
             }
         }
     

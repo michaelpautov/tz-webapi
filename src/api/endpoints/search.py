@@ -4,6 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database.connection import get_db_session
 from src.models.user import User
 from src.services.auth import get_current_user
+from src.services.ai_search import ai_search_service
+from src.config import get_settings
 import structlog
 
 logger = structlog.get_logger(__name__)
@@ -107,46 +109,30 @@ async def ai_enhanced_search(
     Uses Gemini AI for semantic search and context understanding.
     Returns enhanced search results with AI-generated summaries.
     """
+    settings = get_settings()
+    
+    # Check if AI search is enabled
+    if not settings.enable_ai_search:
+        # Fallback to regular search
+        return await search_content(request, cid, text, u1, u2, 0, db, current_user)
+    
     logger.info("AI-enhanced search request", 
                 cid=cid, search_text=text,
                 user_id=current_user.id if current_user else None)
     
     try:
-        # TODO: Integrate with Gemini for semantic search
-        # This would:
-        # 1. Use Gemini to understand search intent
-        # 2. Perform semantic similarity matching
-        # 3. Generate contextual summaries
-        # 4. Suggest related topics
-        
-        # For demo, return enhanced mock results
-        enhanced_results = {
-            "status": "200",
-            "hits": [
-                {
-                    "main_text": {
-                        "text": f"AI found semantic match for <em>{text}</em> in context.",
-                        "cfi": "epubcfi(/6/4!/4/2/2/2[chapter1]/2,/1:0,/1:15)"
-                    },
-                    "ai_summary": f"This passage discusses {text} in relation to the main theme.",
-                    "relevance_score": 0.95,
-                    "context": "Main concept explanation"
-                }
-            ],
-            "ai_insights": {
-                "search_intent": f"User is looking for information about {text}",
-                "related_topics": [f"{text} applications", f"{text} examples", f"{text} theory"],
-                "suggested_queries": [f"examples of {text}", f"how {text} works"],
-                "summary": f"Found relevant content about {text} with high confidence."
-            },
-            "total_results": 1,
-            "processing_time_ms": 250
-        }
+        # Use AI search service
+        ai_results = await ai_search_service.semantic_search(
+            content_id=cid,
+            query=text,
+            max_results=10
+        )
         
         logger.info("AI-enhanced search completed", 
-                   cid=cid, search_text=text, ai_results=True)
+                   cid=cid, search_text=text, 
+                   results_count=len(ai_results.get("hits", [])))
         
-        return enhanced_results
+        return ai_results
     
     except Exception as e:
         logger.error("AI-enhanced search failed", cid=cid, search_text=text, error=str(e), exc_info=True)
