@@ -3,11 +3,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.staticfiles import StaticFiles
 from src.config import get_settings
 from src.database.connection import init_database, close_database
 from src.api.middleware.rate_limiting import RateLimitMiddleware, GeminiRateLimitMiddleware
 from src.api.middleware.security import SecurityHeadersMiddleware, PublusCompatibilityMiddleware, ErrorHandlingMiddleware
-from src.api.endpoints import content, bookmarks, markers, cfi, search, social, ai_features
+from src.api.middleware.monitoring import MonitoringMiddleware, HealthCheckMiddleware
+from src.api.endpoints import content, bookmarks, markers, cfi, search, social, ai_features, monitoring
 
 # Configure structured logging
 structlog.configure(
@@ -65,6 +67,8 @@ def create_app() -> FastAPI:
     
     # Add security and error handling middleware (first)
     app.add_middleware(ErrorHandlingMiddleware)
+    app.add_middleware(HealthCheckMiddleware)
+    app.add_middleware(MonitoringMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(PublusCompatibilityMiddleware)
     
@@ -107,6 +111,10 @@ def create_app() -> FastAPI:
     app.include_router(search.router)
     app.include_router(social.router)
     app.include_router(ai_features.router)
+    app.include_router(monitoring.router)
+    
+    # Mount static files for demo interface
+    app.mount("/static", StaticFiles(directory="static"), name="static")
     
     # Root endpoint
     @app.get("/", tags=["Root"])
@@ -135,7 +143,10 @@ def create_app() -> FastAPI:
                 "end_page_info": "/lpi",
                 "ai_recommendations": "/ai/recommendations",
                 "ai_reading_analysis": "/ai/analyze/reading-patterns",
-                "ai_marker_enhancement": "/ai/enhance/markers"
+                "ai_marker_enhancement": "/ai/enhance/markers",
+                "system_metrics": "/monitoring/metrics",
+                "detailed_health": "/monitoring/health/detailed",
+                "demo_interface": "/static/index.html"
             }
         }
     
