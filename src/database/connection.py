@@ -80,12 +80,15 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     async with session_maker() as session:
         try:
             yield session
-            await session.commit()
-        except Exception:
+        except Exception as e:
             await session.rollback()
+            logger.error("Database session error", error=str(e))
             raise
         finally:
-            await session.close()
+            try:
+                await session.close()
+            except Exception as e:
+                logger.warning("Error closing session", error=str(e))
 
 async def init_database():
     """Initialize database on startup"""

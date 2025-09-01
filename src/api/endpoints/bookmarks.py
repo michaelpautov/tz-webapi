@@ -171,6 +171,22 @@ async def save_bookmarks(
                 # In production, implement conflict resolution strategy
                 # For now, server wins (return 200 to trigger client refresh)
         
+        # Ensure content exists before creating bookmarks
+        from src.models.content import Content
+        content_result = await db.execute(select(Content).where(Content.cid == cid))
+        content = content_result.scalar_one_or_none()
+        
+        if not content:
+            # Create content record if it doesn't exist
+            content = Content(
+                cid=cid,
+                title=f"Content {cid}",
+                content_type=0,
+                url=f"https://storage.googleapis.com/publus-content/{cid}/content.epub"
+            )
+            db.add(content)
+            await db.flush()  # Ensure content is created before bookmarks
+        
         # Create new bookmark entry for reading position
         current_timestamp = datetime.utcnow().isoformat()
         

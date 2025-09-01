@@ -1,6 +1,6 @@
 from typing import Dict, Any
 from fastapi import APIRouter, Depends
-from src.services.monitoring import get_system_metrics, metrics_collector
+from src.services.monitoring import get_system_metrics, metrics_collector, performance_monitor
 from src.services.auth import get_current_user
 from src.models.user import User
 import structlog

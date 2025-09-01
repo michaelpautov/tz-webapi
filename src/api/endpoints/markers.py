@@ -167,6 +167,22 @@ async def save_markers(
             for existing_marker in existing_markers:
                 await db.delete(existing_marker)
         
+        # Ensure content exists before creating markers
+        from src.models.content import Content
+        content_result = await db.execute(select(Content).where(Content.cid == cid))
+        content = content_result.scalar_one_or_none()
+        
+        if not content:
+            # Create content record if it doesn't exist
+            content = Content(
+                cid=cid,
+                title=f"Content {cid}",
+                content_type=0,
+                url=f"https://storage.googleapis.com/publus-content/{cid}/content.epub"
+            )
+            db.add(content)
+            await db.flush()  # Ensure content is created before markers
+        
         # Create new markers
         current_timestamp = datetime.utcnow().isoformat()
         markers_list = marker_data.get("markers", [])

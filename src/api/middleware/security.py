@@ -29,14 +29,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             # Referrer policy
             response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
             
-            # Content Security Policy (basic)
+            # Content Security Policy (allow Swagger UI CDN)
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline'; "
-                "style-src 'self' 'unsafe-inline'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; "
                 "img-src 'self' data: https:; "
-                "font-src 'self' data:; "
-                "connect-src 'self' https://api.openai.com https://*.googleapis.com"
+                "font-src 'self' data: https://fonts.gstatic.com; "
+                "connect-src 'self' https://api.openai.com https://*.googleapis.com ws://localhost:*"
             )
             
             # Remove server header
