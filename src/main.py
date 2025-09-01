@@ -1,0 +1,122 @@
+import structlog
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from src.config import get_settings
+from src.database.connection import init_database, close_database
+
+# Configure structured logging
+structlog.configure(
+    processors=[
+        structlog.stdlib.filter_by_level,
+        structlog.stdlib.add_logger_name,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.PositionalArgumentsFormatter(),
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+        structlog.processors.UnicodeDecoder(),
+        structlog.processors.JSONRenderer()
+    ],
+    context_class=dict,
+    logger_factory=structlog.stdlib.LoggerFactory(),
+    wrapper_class=structlog.stdlib.BoundLogger,
+    cache_logger_on_first_use=True,
+)
+
+logger = structlog.get_logger(__name__)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan manager"""
+    # Startup
+    logger.info("Starting PUBLUS AI Reader API")
+    try:
+        await init_database()
+        logger.info("Application startup completed")
+        yield
+    except Exception as e:
+        logger.error("Failed to start application", error=str(e))
+        raise
+    finally:
+        # Shutdown
+        logger.info("Shutting down PUBLUS AI Reader API")
+        await close_database()
+        logger.info("Application shutdown completed")
+
+def create_app() -> FastAPI:
+    """Create and configure FastAPI application"""
+    settings = get_settings()
+    
+    # Create FastAPI app
+    app = FastAPI(
+        title="PUBLUS AI Reader WebAPI",
+        description="AI-Enhanced EPUB Reader WebAPI with Gemini Integration",
+        version="1.0.0",
+        docs_url=settings.docs_url if settings.enable_docs else None,
+        redoc_url=settings.redoc_url if settings.enable_docs else None,
+        lifespan=lifespan,
+        debug=settings.debug
+    )
+    
+    # Add CORS middleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    
+    # Add trusted host middleware for production
+    if settings.is_production:
+        app.add_middleware(
+            TrustedHostMiddleware, 
+            allowed_hosts=["*"]  # Configure with actual allowed hosts in production
+        )
+    
+    # Health check endpoint
+    @app.get("/health", tags=["Health"])
+    async def health_check():
+        """Health check endpoint"""
+        return {
+            "status": "healthy",
+            "service": "PUBLUS AI Reader API",
+            "version": "1.0.0",
+            "environment": settings.environment
+        }
+    
+    # Root endpoint
+    @app.get("/", tags=["Root"])
+    async def root():
+        """Root endpoint with API information"""
+        return {
+            "message": "PUBLUS AI Reader WebAPI",
+            "version": "1.0.0",
+            "docs_url": settings.docs_url if settings.enable_docs else None,
+            "health_url": "/health"
+        }
+    
+    logger.info("FastAPI application created", 
+                environment=settings.environment,
+                debug=settings.debug,
+                cors_origins=settings.cors_origins_list)
+    
+    return app
+
+# Create the app instance
+app = create_app()
+
+if __name__ == "__main__":
+    import uvicorn
+    settings = get_settings()
+    
+    uvicorn.run(
+        "src.main:app",
+        host=settings.api_host,
+        port=settings.api_port,
+        reload=settings.reload_on_change and settings.is_development,
+        log_level=settings.log_level.lower(),
+        workers=settings.api_workers if not settings.is_development else 1
+    )
