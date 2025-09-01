@@ -121,8 +121,9 @@ async def _check_content_access(
         # Authenticated users have access
         return True
     
-    # Anonymous users only get trial access
-    return reading_mode == 1
+    # For demo: Allow anonymous access to normal content too
+    # In production: return reading_mode == 1
+    return True  # Demo mode - allow all access
 
 @router.get("/lc")
 async def authorize_trial_page(

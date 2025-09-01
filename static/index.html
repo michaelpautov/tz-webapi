@@ -386,8 +386,17 @@
             const result = await apiCall('GET', '/monitoring/ai/model-performance');
             showResult('monitoring-result', result);
             
-            if (result.ai_performance) {
-                document.getElementById('ai-calls').textContent = result.ai_performance.gemini_pro?.total_calls || '-';
+            if (result.ai_performance && result.ai_performance.gemini_pro) {
+                const gemini = result.ai_performance.gemini_pro;
+                document.getElementById('ai-calls').textContent = gemini.total_calls || '-';
+                
+                // Update other metrics if available
+                if (gemini.success_rate) {
+                    console.log(`✅ Gemini Success Rate: ${gemini.success_rate}%`);
+                }
+                if (gemini.avg_response_time_ms) {
+                    console.log(`⚡ Gemini Avg Response: ${gemini.avg_response_time_ms}ms`);
+                }
             }
         }
         
