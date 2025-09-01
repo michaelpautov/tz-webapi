@@ -5,6 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from src.config import get_settings
 from src.database.connection import init_database, close_database
+from src.api.middleware.rate_limiting import RateLimitMiddleware, GeminiRateLimitMiddleware
+from src.api.middleware.security import SecurityHeadersMiddleware, PublusCompatibilityMiddleware, ErrorHandlingMiddleware
+from src.api.endpoints import content
 
 # Configure structured logging
 structlog.configure(
@@ -60,6 +63,15 @@ def create_app() -> FastAPI:
         debug=settings.debug
     )
     
+    # Add security and error handling middleware (first)
+    app.add_middleware(ErrorHandlingMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(PublusCompatibilityMiddleware)
+    
+    # Add rate limiting middleware
+    app.add_middleware(RateLimitMiddleware, calls_per_minute=settings.rate_limit_per_minute)
+    app.add_middleware(GeminiRateLimitMiddleware, gemini_calls_per_minute=settings.gemini_rate_limit_per_minute)
+    
     # Add CORS middleware
     app.add_middleware(
         CORSMiddleware,
@@ -87,6 +99,9 @@ def create_app() -> FastAPI:
             "environment": settings.environment
         }
     
+    # Include API routers
+    app.include_router(content.router)
+    
     # Root endpoint
     @app.get("/", tags=["Root"])
     async def root():
@@ -95,7 +110,11 @@ def create_app() -> FastAPI:
             "message": "PUBLUS AI Reader WebAPI",
             "version": "1.0.0",
             "docs_url": settings.docs_url if settings.enable_docs else None,
-            "health_url": "/health"
+            "health_url": "/health",
+            "endpoints": {
+                "content_auth": "/c",
+                "trial_page_auth": "/lc"
+            }
         }
     
     logger.info("FastAPI application created", 
