@@ -7,7 +7,7 @@ from src.config import get_settings
 from src.database.connection import init_database, close_database
 from src.api.middleware.rate_limiting import RateLimitMiddleware, GeminiRateLimitMiddleware
 from src.api.middleware.security import SecurityHeadersMiddleware, PublusCompatibilityMiddleware, ErrorHandlingMiddleware
-from src.api.endpoints import content
+from src.api.endpoints import content, bookmarks, markers, cfi, search, social
 
 # Configure structured logging
 structlog.configure(
@@ -101,6 +101,11 @@ def create_app() -> FastAPI:
     
     # Include API routers
     app.include_router(content.router)
+    app.include_router(bookmarks.router)
+    app.include_router(markers.router)
+    app.include_router(cfi.router)
+    app.include_router(search.router)
+    app.include_router(social.router)
     
     # Root endpoint
     @app.get("/", tags=["Root"])
@@ -113,7 +118,20 @@ def create_app() -> FastAPI:
             "health_url": "/health",
             "endpoints": {
                 "content_auth": "/c",
-                "trial_page_auth": "/lc"
+                "trial_page_auth": "/lc",
+                "get_bookmarks": "/gb",
+                "save_bookmarks": "/pb",
+                "get_markers": "/gm",
+                "save_markers": "/pm",
+                "analyze_markers": "/markers/analyze",
+                "page_from_cfi": "/pfc",
+                "region_from_cfi": "/ric",
+                "cfi_from_region": "/cri",
+                "search_content": "/s",
+                "ai_search": "/search/ai",
+                "twitter_message": "/tm",
+                "facebook_message": "/fm",
+                "end_page_info": "/lpi"
             }
         }
     
